@@ -15,7 +15,7 @@ It combines deep learning–based object detection, OCR fine-tuning, and a user-
 ## ⚙️ Technologies
 - **Python**, **PyTorch**, **EasyOCR**
 - **OpenCV**, **Roboflow**
-- **Flask**, **HTML/CSS**
+- **HTML**
 - **Docker**, **Google Colab**
 
 ## 🚀 How to Run
