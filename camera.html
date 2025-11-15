@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Detection</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(120deg, #f0f4f8, #d9e2ec);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+    }
+    h1 { color: #1f2937; margin-bottom: 20px; }
+
+    video, img {
+        width: 100%;
+        max-width: 600px;
+        aspect-ratio: 16/9;
+        border-radius: 12px;
+        object-fit: cover;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        margin-bottom: 20px;
+        transition: transform 0.3s;
+    }
+    video:hover, img:hover { transform: scale(1.02); }
+
+    .btn {
+        background-color: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 12px 24px;
+        margin: 8px;
+        cursor: pointer;
+        font-size: 16px;
+        transition: background-color 0.3s, transform 0.2s;
+    }
+    .btn:hover { background-color: #2563eb; transform: translateY(-2px); }
+    .btn:disabled { background-color: #9ca3af; cursor: not-allowed; transform: none; }
+
+    input[type="file"] {
+        padding: 10px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background-color: white;
+        cursor: pointer;
+        transition: border-color 0.3s;
+    }
+    input[type="file"]:hover { border-color: #3b82f6; }
+
+    .button-group { display: flex; flex-wrap: wrap; justify-content: center; }
+    hr { border: none; border-top: 2px solid #cbd5e1; margin: 30px 0; width: 80%; }
+
+    #status { margin-top: 15px; font-weight: bold; color: green; min-height: 20px; }
+
+    /* --- Orientation warning --- */
+    #orientationWarning {
+        color: #b91c1c;
+        font-weight: bold;
+        margin-bottom: 15px;
+        min-height: 20px;
+    }
+
+    /* --- Image + Card layout --- */
+    .image-card-container {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+        width: 100%;
+        max-width: 1200px;
+    }
+
+    #outputImage {
+        flex: 1;
+        max-width: 55%;
+    }
+
+    #cardContainer {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+    }
+
+    /* --- Card --- */
+    .card {
+        width: 100%;
+        max-width: 350px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        transition: transform 0.3s;
+    }
+    .card:hover { transform: translateY(-3px); }
+    .card h2 { margin: 0; font-size: 22px; color: #1f2937; }
+    .card p { margin: 0; font-size: 16px; color: #4b5563; }
+
+    @media (max-width: 640px) {
+        .btn { width: 100%; margin: 5px 0; }
+        .button-group { flex-direction: column; align-items: center; }
+        .image-card-container { flex-direction: column; align-items: center; }
+        #outputImage, #cardContainer { max-width: 100%; }
+    }
+</style>
+</head>
+<body>
+
+<h1>Camera & Upload Image</h1>
+
+<video id="video" autoplay playsinline></video>
+
+<div class="button-group">
+    <button class="btn" id="startBtn">Start Camera</button>
+    <button class="btn" id="stopBtn">Stop Camera</button>
+    <button class="btn" id="captureBtn">Take Picture</button>
+</div>
+
+<hr>
+
+<input type="file" id="uploadInput" accept="image/*">
+
+<div class="button-group">
+    <button class="btn" id="sendBtn">Send</button>
+</div>
+
+<p id="orientationWarning"></p>
+
+<!-- ✅ Image + Card Side by Side -->
+<div class="image-card-container">
+    <img id="outputImage" alt="Captured/Uploaded Image">
+    <div id="cardContainer"></div>
+</div>
+
+<p id="status"></p>
+
+<script>
+const video = document.getElementById("video");
+const outputImage = document.getElementById("outputImage");
+const sendBtn = document.getElementById("sendBtn");
+const cardContainer = document.getElementById("cardContainer");
+const orientationWarning = document.getElementById("orientationWarning");
+let stream;
+
+// --- Orientation check ---
+function checkOrientation(width, height) {
+    if (height > width) {
+        orientationWarning.textContent = "⚠️ Please hold the card horizontally (landscape mode)";
+        outputImage.src = "";
+        outputImage.dataset.image = "";
+        return false;
+    } else {
+        orientationWarning.textContent = "";
+        return true;
+    }
+}
+
+// --- Camera controls ---
+document.getElementById('startBtn').addEventListener('click', async () => {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = stream;
+    } catch (err) {
+        alert('Error accessing camera: ' + err);
+    }
+});
+
+document.getElementById('stopBtn').addEventListener('click', () => {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+    }
+});
+
+// --- Capture image ---
+document.getElementById('captureBtn').addEventListener('click', () => {
+    if (!stream) return alert("Camera is not running!");
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    if (!checkOrientation(canvas.width, canvas.height)) return;
+
+    const dataUrl = canvas.toDataURL('image/png');
+    outputImage.src = dataUrl;
+    outputImage.dataset.image = dataUrl;
+});
+
+// --- Upload image ---
+document.getElementById('uploadInput').addEventListener('change', (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+            if (!checkOrientation(img.width, img.height)) return;
+            outputImage.src = e.target.result;
+            outputImage.dataset.image = e.target.result;
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+});
+
+// --- Send image ---
+sendBtn.addEventListener('click', async () => {
+    sendBtn.disabled = true;
+    const dataUrl = outputImage.dataset.image;
+    const status = document.getElementById('status');
+    cardContainer.innerHTML = "";
+
+    if (!dataUrl) {
+        alert('No valid horizontal image to send!');
+        sendBtn.disabled = false;
+        return;
+    }
+
+    status.textContent = 'Uploading...';
+
+    try {
+        const response = await fetch('http://127.0.0.1:5000/upload', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ image: dataUrl })
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            status.textContent = '✅ ' + result.message;
+
+            if (result.result.flag === true) {
+                const info = result.result;
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <h2>Card Info</h2>
+                    <p><strong>Card ID:</strong> ${info.card_id}</p>
+                    <p><strong>First Name:</strong> ${info.first_name}</p>
+                    <p><strong>Last Name:</strong> ${info.last_name}</p>
+                    <p><strong>Date of Birth:</strong> ${info.date_of_birth}</p>
+                    <p><strong>Father's Name:</strong> ${info.fathers_name}</p>
+                    <p><strong>Expiration Date:</strong> ${info.expiration_date}</p>
+                `;
+                cardContainer.appendChild(card);
+            }
+        } else {
+            status.textContent = '❌ Error: ' + result.error;
+        }
+
+        sendBtn.disabled = false;
+    } catch (err) {
+        sendBtn.disabled = false;
+        status.textContent = '❌ Failed to connect to server: ' + err.message;
+    }
+});
+</script>
+
+</body>
+</html>
